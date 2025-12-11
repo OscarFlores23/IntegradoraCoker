@@ -1,0 +1,59 @@
+services:
+  database:
+    image: postgres:15
+    container_name: integradora-database
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: pruebasex
+    ports:
+      - "5433:5432"
+    networks:
+      - integradora-net
+    volumes:
+      - integradora-volume:/var/lib/postgresql/data
+
+    # Healthcheck para asegurar que la BD esté lista
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U root -d pruebasex"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ./client
+      args:
+        API_HOST: backend
+        API_BASE: /adj-api
+        API_PORT: 8080
+    image: client:1.0-inte
+    container_name: integradora-frontend
+    ports:
+      - "3001:80"
+    networks:
+      - integradora-net
+    depends_on:
+      - backend
+
+  backend:
+    build:
+      context: ./server
+    image: server:1.0-inte
+    container_name: integradora-backend
+    environment:
+      PORT: 8080
+      DATABASE_URL: "postgresql://root:root@database:5432/pruebasex"
+    ports:
+      - "8081:8080"
+    networks:
+      - integradora-net
+    depends_on:
+      database:
+        condition: service_healthy
+
+volumes:
+  integradora-volume:
+
+networks:
+  integradora-net:
